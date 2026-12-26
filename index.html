@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Townsquare to ClockTracker CSV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf8fc,#14101b);--ink:light-dark(#1d1724,#eee8f4);--mute:light-dark(#5d546a,#a99fb6);--panel:light-dark(#f0ebf5,#1e1828);--line:light-dark(#d9d0e3,#342b40);--acc:light-dark(#a3122a,#ff6378);--good:light-dark(#1a4fb5,#86adff);--evil:light-dark(#b0142c,#ff7387);--band:#4a0c19}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fbeff2;padding:22px 16px 20px}
+header div,main,footer{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(28px,5vw,44px)/1.05 Cinzel,Georgia,serif;margin:0 0 6px}
+header p{margin:0;max-width:62ch;color:#f1d6dc}
+main{padding:20px 16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+section{background:var(--panel);border-radius:12px;padding:18px}
+h2{font:600 20px/1.2 Cinzel,Georgia,serif;margin:0 0 10px}
+h2 span{color:var(--acc)}
+label{display:block;font-weight:500;font-size:14px;margin:12px 0 4px}
+textarea,input,select{width:100%;font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+textarea{height:150px;font:13px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.check{display:flex;gap:8px;align-items:center;font-weight:400}
+.check input{width:20px;min-height:20px;margin:0}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.err{color:var(--evil);font-weight:500}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid var(--acc);cursor:pointer;background:transparent;color:var(--acc)}
+button.main{background:var(--acc);color:light-dark(#fff,#1a0c10)}
+button:disabled{opacity:.45;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+#status{font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font-weight:600;font-size:13px;color:var(--mute);padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line)}
+tr.me td{background:light-dark(#fbe3e8,#3a1b25)}
+.GOOD{color:var(--good);font-weight:600}.EVIL{color:var(--evil);font-weight:600}.NEUTRAL{color:var(--mute);font-weight:600}
+.dead{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;font-size:14px}
+.chips b{font-weight:600}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.45 ui-monospace,Menlo,monospace;margin:12px 0 0;white-space:pre}
+footer{padding:0 16px 28px}
+ol.steps{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));padding:0;margin:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;background:var(--panel);border-radius:12px;padding:14px 16px;font-size:15px}
+ol.steps li::before{content:counter(s);font:700 22px Cinzel,Georgia,serif;color:var(--acc);display:block}
+@media(max-width:600px){table{font-size:13px}td,th{padding:7px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Townsquare to ClockTracker</h1>
+  <p>Paste a game copied from townsquare (clocktower.online), add the details townsquare doesn't keep, then open it in ClockTracker with the full grimoire, or download a CSV for ClockTracker's import.</p>
+</div></header>
+
+<main>
+  <div>
+    <section>
+      <h2><span>1.</span> Paste the game state</h2>
+      <p class="hint" style="margin-top:0">In townsquare: menu, Help tab, Game State JSON, Copy JSON.</p>
+      <textarea id="input" spellcheck="false" aria-label="Townsquare game state JSON"></textarea>
+      <p class="hint" id="sampleNote">A sample game is loaded. Paste your own to replace it.</p>
+      <p class="err" id="parseErr" hidden></p>
+    </section>
+
+    <section style="margin-top:20px">
+      <h2><span>2.</span> Game details</h2>
+      <div class="row">
+        <div><label for="me">I was <span class="hint">(for the CSV)</span></label><select id="me"></select></div>
+        <div><label for="align">My alignment</label>
+          <select id="align"><option value="">From character</option><option value="good">Good</option><option value="evil">Evil</option></select></div>
+      </div>
+      <div class="row">
+        <div><label for="date">Date</label><input type="date" id="date"></div>
+        <div><label for="win">Result</label>
+          <select id="win"><option value="">Not recorded</option><option value="good">Good won</option><option value="evil">Evil won</option></select></div>
+      </div>
+      <div class="row">
+        <div><label for="loc">Played</label>
+          <select id="loc"><option>Online</option><option>In Person</option></select></div>
+        <div><label for="place">Location (in person)</label><input id="place"></div>
+      </div>
+      <div class="row">
+        <div><label for="st">Storyteller's name</label><input id="st" placeholder="Leave blank if unknown"></div>
+        <div><label for="community">Community</label><input id="community"></div>
+      </div>
+      <label for="notes">Notes</label>
+      <input id="notes">
+      <label class="check"><input type="checkbox" id="grim" checked> Add the full grimoire, bluffs and Fabled to the notes</label>
+    </section>
+  </div>
+
+  <section>
+    <h2><span>3.</span> Check and send</h2>
+    <div id="summary"></div>
+    <table id="seats"><thead><tr><th>#</th><th>Player</th><th>Character</th><th>Alignment</th><th>Status</th></tr></thead><tbody></tbody></table>
+    <div class="chips" id="extras"></div>
+    <div class="actions">
+      <button class="main" id="send">Open in ClockTracker</button>
+      <button id="download">Download CSV</button>
+      <button id="copy">Copy CSV</button>
+    </div>
+    <p id="status" role="status" class="hint"></p>
+    <p class="hint"><b>Open in ClockTracker</b> brings the whole grimoire into ClockTracker's Add Game editor in a new tab, where you check it and save. <b>Download CSV</b> uses ClockTracker's import template, which keeps only your own character, so the grimoire goes in the notes.</p>
+    <form id="ctform" method="POST" action="https://clocktracker.app/api/digital_grimoire/import" target="_blank" hidden><input type="hidden" name="game" id="gamefield"></form>
+    <pre id="csv" aria-label="CSV preview"></pre>
+  </section>
+</main>
+
+<footer>
+  <h2>Then, in ClockTracker</h2>
+  <ol class="steps">
+    <li><b>Open in ClockTracker:</b> log in if asked. The Add Game editor opens with the grimoire, bluffs and Fabled filled in.</li>
+    <li>ClockTracker marks you as the Storyteller. If you played, change that and pick your character. Add notes, then save.</li>
+    <li><b>Or the CSV:</b> in ClockTracker, open Add Game, click Import multiple games, then Upload template, and pick the downloaded file.</li>
+  </ol>
+  <p class="hint">Not affiliated with townsquare or ClockTracker. Open in ClockTracker uses the import ClockTracker built for the botc.games grimoire, which isn't documented and could change.</p>
+</footer>
+
+<script>
+{
+const ROLES = {"washerwoman":["Washerwoman","t"],"librarian":["Librarian","t"],"investigator":["Investigator","t"],"chef":["Chef","t"],"empath":["Empath","t"],"fortuneteller":["Fortune Teller","t"],"undertaker":["Undertaker","t"],"monk":["Monk","t"],"ravenkeeper":["Ravenkeeper","t"],"virgin":["Virgin","t"],"slayer":["Slayer","t"],"soldier":["Soldier","t"],"mayor":["Mayor","t"],"butler":["Butler","o"],"drunk":["Drunk","o"],"recluse":["Recluse","o"],"saint":["Saint","o"],"poisoner":["Poisoner","m"],"spy":["Spy","m"],"scarletwoman":["Scarlet Woman","m"],"baron":["Baron","m"],"imp":["Imp","d"],"bureaucrat":["Bureaucrat","x"],"thief":["Thief","x"],"gunslinger":["Gunslinger","x"],"scapegoat":["Scapegoat","x"],"beggar":["Beggar","x"],"grandmother":["Grandmother","t"],"sailor":["Sailor","t"],"chambermaid":["Chambermaid","t"],"exorcist":["Exorcist","t"],"innkeeper":["Innkeeper","t"],"gambler":["Gambler","t"],"gossip":["Gossip","t"],"courtier":["Courtier","t"],"professor":["Professor","t"],"minstrel":["Minstrel","t"],"tealady":["Tea Lady","t"],"pacifist":["Pacifist","t"],"fool":["Fool","t"],"tinker":["Tinker","o"],"moonchild":["Moonchild","o"],"goon":["Goon","o"],"lunatic":["Lunatic","o"],"godfather":["Godfather","m"],"devilsadvocate":["Devil's Advocate","m"],"assassin":["Assassin","m"],"mastermind":["Mastermind","m"],"zombuul":["Zombuul","d"],"pukka":["Pukka","d"],"shabaloth":["Shabaloth","d"],"po":["Po","d"],"apprentice":["Apprentice","x"],"matron":["Matron","x"],"judge":["Judge","x"],"bishop":["Bishop","x"],"voudon":["Voudon","x"],"clockmaker":["Clockmaker","t"],"dreamer":["Dreamer","t"],"snakecharmer":["Snake Charmer","t"],"mathematician":["Mathematician","t"],"flowergirl":["Flowergirl","t"],"towncrier":["Town Crier","t"],"oracle":["Oracle","t"],"savant":["Savant","t"],"seamstress":["Seamstress","t"],"philosopher":["Philosopher","t"],"artist":["Artist","t"],"juggler":["Juggler","t"],"sage":["Sage","t"],"mutant":["Mutant","o"],"sweetheart":["Sweetheart","o"],"barber":["Barber","o"],"klutz":["Klutz","o"],"eviltwin":["Evil Twin","m"],"witch":["Witch","m"],"cerenovus":["Cerenovus","m"],"pithag":["Pit-Hag","m"],"fanggu":["Fang Gu","d"],"vigormortis":["Vigormortis","d"],"nodashii":["No Dashii","d"],"vortox":["Vortox","d"],"barista":["Barista","x"],"harlot":["Harlot","x"],"butcher":["Butcher","x"],"bonecollector":["Bone Collector","x"],"deviant":["Deviant","x"],"noble":["Noble","t"],"bountyhunter":["Bounty Hunter","t"],"pixie":["Pixie","t"],"general":["General","t"],"preacher":["Preacher","t"],"king":["King","t"],"balloonist":["Balloonist","t"],"cultleader":["Cult Leader","t"],"lycanthrope":["Lycanthrope","t"],"amnesiac":["Amnesiac","t"],"nightwatchman":["Nightwatchman","t"],"engineer":["Engineer","t"],"fisherman":["Fisherman","t"],"huntsman":["Huntsman","t"],"alchemist":["Alchemist","t"],"farmer":["Farmer","t"],"magician":["Magician","t"],"choirboy":["Choirboy","t"],"poppygrower":["Poppy Grower","t"],"atheist":["Atheist","t"],"cannibal":["Cannibal","t"],"snitch":["Snitch","o"],"acrobat":["Acrobat","t"],"puzzlemaster":["Puzzlemaster","o"],"heretic":["Heretic","o"],"damsel":["Damsel","o"],"golem":["Golem","o"],"politician":["Politician","o"],"widow":["Widow","m"],"fearmonger":["Fearmonger","m"],"psychopath":["Psychopath","m"],"goblin":["Goblin","m"],"mephit":["Mephit","m"],"mezepheles":["Mezepheles","m"],"marionette":["Marionette","m"],"boomdandy":["Boomdandy","m"],"lilmonsta":["Lil' Monsta","d"],"lleech":["Lleech","d"],"alhadikhia":["Al-Hadikhia","d"],"legion":["Legion","d"],"leviathan":["Leviathan","d"],"riot":["Riot","d"],"gangster":["Gangster","x"],"doomsayer":["Doomsayer","f"],"angel":["Angel","f"],"buddhist":["Buddhist","f"],"hellslibrarian":["Hell's Librarian","f"],"revolutionary":["Revolutionary","f"],"fiddler":["Fiddler","f"],"toymaker":["Toymaker","f"],"fibbin":["Fibbin","f"],"duchess":["Duchess","f"],"sentinel":["Sentinel","f"],"spiritofivory":["Spirit of Ivory","f"],"djinn":["Djinn","f"],"stormcatcher":["Storm Catcher","f"],"steward":["Steward","t"],"knight":["Knight","t"],"shugenja":["Shugenja","t"],"highpriestess":["High Priestess","t"],"villageidiot":["Village Idiot","t"],"alsaahir":["Alsaahir","t"],"princess":["Princess","t"],"banshee":["Banshee","t"],"hermit":["Hermit","o"],"ogre":["Ogre","o"],"plaguedoctor":["Plague Doctor","o"],"hatter":["Hatter","o"],"zealot":["Zealot","o"],"harpy":["Harpy","m"],"wizard":["Wizard","m"],"xaan":["Xaan","m"],"wraith":["Wraith","m"],"summoner":["Summoner","m"],"vizier":["Vizier","m"],"organgrinder":["Organ Grinder","m"],"boffin":["Boffin","m"],"yaggababble":["Yaggababble","d"],"ojo":["Ojo","d"],"kazali":["Kazali","d"],"lordoftyphon":["Lord of Typhon","d"],"cacklejack":["Cacklejack","x"],"gnome":["Gnome","x"],"deusexfiasco":["Deus ex Fiasco","f"],"ferryman":["Ferryman","f"],"bootlegger":["Bootlegger","f"],"bigwig":["Big Wig","f"],"gardener":["Gardener","f"],"godofug":["God of Ug","f"],"hindu":["Hindu","f"],"knaves":["Knaves","f"],"pope":["Pope","f"],"tor":["Tor","f"],"ventriloquist":["Ventriloquist","f"],"zenomancer":["Zenomancer","f"]};
+const EDITIONS = { tb: "Trouble Brewing", bmr: "Bad Moon Rising", snv: "Sects and Violets" };
+const TEAM = { t: "townsfolk", o: "outsider", m: "minion", d: "demon", x: "traveler", f: "fabled" };
+const DEFAULT_ALIGN = { townsfolk: "GOOD", outsider: "GOOD", minion: "EVIL", demon: "EVIL", traveler: "NEUTRAL", traveller: "NEUTRAL" };
+const HEADER = ["Date", "Script", 'Storyteller (say "me" if it was you)', "Online/In Person", "Location (if in person)", "Community", "Player count", "Traveler count", "Game Result (win/loss)", "Starting Role", "Starting Related Role", "Starting Alignment (if not default)", "Ending Role (if different)", "Ending Related Role", "Ending Alignment (if not default)", "Notes"];
+
+const SAMPLE = {"bluffs":["chef","monk","saint"],"edition":{"id":"tb"},"roles":"","fabled":[],"players":[
+  {"name":"Priya","id":"","role":"imp","reminders":[],"isVoteless":false,"isDead":false,"pronouns":""},
+  {"name":"Marcus","id":"","role":"empath","reminders":[{"role":"poisoner","name":"Poisoned"}],"isVoteless":false,"isDead":true,"pronouns":""},
+  {"name":"Lena","id":"","role":"fortuneteller","reminders":[{"role":"fortuneteller","name":"Red herring"}],"isVoteless":true,"isDead":true,"pronouns":""},
+  {"name":"Theo","id":"","role":"poisoner","reminders":[],"isVoteless":false,"isDead":false,"pronouns":""},
+  {"name":"Sam","id":"","role":"washerwoman","reminders":[],"isVoteless":false,"isDead":false,"pronouns":""},
+  {"name":"Jo","id":"","role":"drunk","reminders":[],"isVoteless":false,"isDead":true,"pronouns":""},
+  {"name":"Ade","id":"","role":"undertaker","reminders":[],"isVoteless":false,"isDead":false,"pronouns":""},
+  {"name":"Rui","id":"","role":"slayer","reminders":[],"isVoteless":false,"isDead":false,"pronouns":""}]};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = id => String(id || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
+const FIELDS = ["input", "me", "align", "date", "win", "loc", "place", "st", "community", "notes", "grim"];
+
+let game = null;      // parsed + resolved game
+
+function parse(text) {
+  const s = JSON.parse(text);
+  if (!s || !Array.isArray(s.players)) throw new Error("No players list found. Copy the whole Game State JSON from townsquare.");
+  const custom = {};
+  (Array.isArray(s.roles) ? s.roles : []).forEach(r => { if (r && r.id && r.name) custom[norm(r.id)] = [r.name, r.team]; });
+  const look = id => {
+    const k = norm(id);
+    if (custom[k]) return { name: custom[k][0], team: custom[k][1] };
+    if (ROLES[k]) return { name: ROLES[k][0], team: TEAM[ROLES[k][1]] };
+    return k ? { name: k.charAt(0).toUpperCase() + k.slice(1), team: "", unknown: true } : { name: "", team: "" };
+  };
+  const ed = s.edition || {};
+  const script = EDITIONS[ed.id] || ed.name || "Custom Script";
+  const seats = s.players.map((p, i) => {
+    const roleId = typeof p.role === "string" ? p.role : (p.role && p.role.id) || "";
+    const r = look(roleId);
+    let align = DEFAULT_ALIGN[r.team] || (r.name ? "GOOD" : "NEUTRAL"), flipped = false;
+    (p.reminders || []).forEach(m => { if (m.role === "good" || m.role === "evil") { align = m.role.toUpperCase(); flipped = true; } });
+    const raw = (p.reminders || []).filter(m => m.role !== "good" && m.role !== "evil").map(m => ({ role_id: String(m.role || ""), reminder: String(m.name || "") }));
+    return { roleId, raw, seat: i + 1, name: p.name || `Seat ${i + 1}`, role: r.name, team: r.team, unknown: r.unknown, align, flipped, dead: !!p.isDead, voteUsed: !!(p.isDead && p.isVoteless) };
+  });
+  const names = list => (list || []).map(b => (typeof b === "string" ? b : b && b.id)).filter(Boolean).map(id => (typeof id === "string" ? look(id).name : ""));
+  const fabled = (s.fabled || []).map(f => (f && f.name && f.isCustom ? f.name : look(f && f.id || f).name)).filter(Boolean);
+  const ids = list => (list || []).map(b => (typeof b === "string" ? b : b && b.id)).filter(Boolean);
+  const rawRoles = Array.isArray(s.roles) ? s.roles : [];
+  return { edId: ed.id, edition: ed, rawRoles, bluffIds: ids(s.bluffs), fabledIds: ids(s.fabled), script, seats, bluffs: names(s.bluffs), fabled, travelers: seats.filter(x => x.team === "traveler" || x.team === "traveller").length };
+}
+
+function grimoireText(g) {
+  const seats = g.seats.map(x => `${x.seat}. ${x.name}: ${x.role || "no character"} (${x.align.toLowerCase()}${x.dead ? ", dead" : ""}${x.voteUsed ? ", ghost vote used" : ""})`).join(" / ");
+  let t = `Grimoire: ${seats}.`;
+  if (g.bluffs.length) t += ` Demon bluffs: ${g.bluffs.join(", ")}.`;
+  if (g.fabled.length) t += ` Fabled: ${g.fabled.join(", ")}.`;
+  return t;
+}
+
+const cell = v => { v = String(v ?? ""); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+
+function buildRow(g) {
+  const me = $("me").value, isST = me === "st";
+  const seat = isST ? null : g.seats[+me];
+  const won = $("win").value;
+  let myAlign = "", roleName = "", alignCol = "";
+  if (seat) {
+    roleName = seat.role;
+    const def = DEFAULT_ALIGN[seat.team] || "";
+    myAlign = $("align").value ? $("align").value.toUpperCase() : seat.align;
+    if (myAlign !== def && myAlign !== "NEUTRAL") alignCol = myAlign === "GOOD" ? "Good" : "Evil";
+  }
+  let result = "";
+  if (won) {
+    if (isST) result = won === "good" ? "win" : "loss";
+    else if (myAlign === "GOOD" || myAlign === "EVIL") result = (won === myAlign.toLowerCase()) ? "win" : "loss";
+  }
+  // ClockTracker's importer guesses the delimiter, so keep semicolons, tabs and pipes out of the notes
+  const notes = [$("notes").value.trim(), $("grim").checked ? grimoireText(g) : ""].filter(Boolean).join(" ").replace(/[;|\t]/g, ",").replace(/\s*[\r\n]+\s*/g, " ");
+  const row = [
+    ($("date").value || today()) + "T12:00:00",
+    g.script,
+    isST ? "me" : $("st").value.trim(),
+    $("loc").value,
+    $("loc").value === "In Person" ? $("place").value.trim() : "",
+    $("community").value.trim(),
+    g.seats.length - g.travelers,
+    g.travelers,
+    result,
+    roleName, "", alignCol, "", "", "",
+    notes,
+  ];
+  return { csv: HEADER.map(cell).join(",") + "\r\n" + row.map(cell).join(","), warn: won && !isST && !result ? "Pick your alignment so the result can be recorded as a win or loss." : "" };
+}
+
+// The game format ClockTracker's digital grimoire import reads (server/api/digital_grimoire/hydrate)
+function buildGame(g) {
+  let script = g.script;
+  if (!EDITIONS[g.edId] && g.rawRoles.length) {
+    const meta = { id: "_meta", name: g.edition.name || "Custom Script" };
+    if (g.edition.author) meta.author = g.edition.author;
+    script = [meta, ...g.rawRoles.map(r => (typeof r === "string" ? r : Object.keys(r).length === 1 && r.id ? r.id : r))];
+  }
+  const now = new Date().toISOString();
+  const won = $("win").value;
+  return {
+    date: new Date(($("date").value || today()) + "T12:00:00").toISOString(),
+    script,
+    player_count: g.seats.length - g.travelers,
+    traveler_count: g.travelers,
+    win: won === "good" ? "GOOD_WINS" : won === "evil" ? "EVIL_WINS" : "NOT_RECORDED",
+    location_type: $("loc").value === "In Person" ? "IN_PERSON" : "ONLINE",
+    demon_bluffs: g.bluffIds,
+    fabled: g.fabledIds,
+    grimoire: g.seats.map((x, i) => ({
+      role_id: x.roleId,
+      alignment: x.align,
+      is_dead: x.dead,
+      used_ghost_vote: x.voteUsed,
+      order: i,
+      created_at: now,
+      player_name: x.name,
+      reminders: x.raw,
+    })),
+  };
+}
+
+function fillMe(g, keep) {
+  const sel = $("me");
+  sel.innerHTML = `<option value="st">The Storyteller</option>` + g.seats.map((x, i) => `<option value="${i}">${esc(x.name)}${x.role ? " (" + esc(x.role) + ")" : ""}</option>`).join("");
+  sel.value = keep != null && [...sel.options].some(o => o.value === keep) ? keep : "st";
+}
+
+function render() {
+  const out = $("csv"), err = $("parseErr");
+  try {
+    game = parse($("input").value);
+    err.hidden = true;
+  } catch (e) {
+    game = null;
+    err.textContent = "Couldn't read that: " + e.message;
+    err.hidden = false;
+  }
+  const g = game;
+  $("send").disabled = $("download").disabled = $("copy").disabled = !g;
+  if (!g) { $("seats").tBodies[0].innerHTML = ""; $("summary").textContent = ""; $("extras").innerHTML = ""; out.textContent = ""; return; }
+  const me = $("me").value;
+  $("align").disabled = me === "st";
+  $("st").disabled = me === "st";
+  $("summary").innerHTML = `<p style="margin:0 0 8px"><b>${esc(g.script)}</b>, ${g.seats.length - g.travelers} players${g.travelers ? ` + ${g.travelers} traveler${g.travelers > 1 ? "s" : ""}` : ""}</p>`;
+  $("seats").tBodies[0].innerHTML = g.seats.map((x, i) => `<tr class="${String(i) === me ? "me" : ""}"><td>${x.seat}</td><td>${esc(x.name)}${String(i) === me ? " (you)" : ""}</td><td>${esc(x.role) || "<span class=dead>none</span>"}${x.unknown ? " <span class=dead>(not recognised)</span>" : ""}</td><td class="${x.align}">${x.align.charAt(0) + x.align.slice(1).toLowerCase()}${x.flipped ? " <span class=dead>(token)</span>" : ""}</td><td class="${x.dead ? "dead" : ""}">${x.dead ? "Dead" + (x.voteUsed ? ", vote used" : "") : "Alive"}</td></tr>`).join("");
+  $("extras").innerHTML = [g.bluffs.length ? `<span><b>Bluffs:</b> ${esc(g.bluffs.join(", "))}</span>` : "", g.fabled.length ? `<span><b>Fabled:</b> ${esc(g.fabled.join(", "))}</span>` : ""].join("");
+  const r = buildRow(g);
+  out.textContent = r.csv;
+  setStatus(r.warn, !!r.warn);
+}
+
+function setStatus(msg, bad) { const s = $("status"); s.textContent = msg || ""; s.className = bad ? "err" : ""; }
+
+const filename = () => `clocktracker-import-${$("date").value || today()}.csv`;
+
+$("send").addEventListener("click", () => {
+  if (!game) return;
+  $("gamefield").value = JSON.stringify(buildGame(game));
+  $("ctform").submit();
+  setStatus("Sent. ClockTracker should open in a new tab. If it asks you to log in, log in and press the button again.");
+});
+
+$("download").addEventListener("click", () => {
+  if (!game) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buildRow(game).csv], { type: "text/csv" }));
+  a.download = filename();
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setStatus("CSV downloaded.");
+});
+
+$("copy").addEventListener("click", async () => {
+  if (!game) return;
+  try { await navigator.clipboard.writeText(buildRow(game).csv); setStatus("CSV copied. Paste it into a text file saved as .csv."); }
+  catch { setStatus("Couldn't copy. Select the preview text below and copy it.", true); }
+});
+
+const KEY = "ts2ct";
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(FIELDS.map(id => [id, id === "grim" ? $(id).checked : $(id).value])))); } catch {} };
+
+$("input").addEventListener("input", () => { $("sampleNote").hidden = true; const keep = $("me").value; try { fillMe(parse($("input").value), keep); } catch {} render(); save(); });
+FIELDS.slice(1).forEach(id => { $(id).addEventListener(id === "grim" ? "change" : "input", () => { render(); save(); }); });
+["me", "align", "win", "loc"].forEach(id => $(id).addEventListener("change", () => { render(); save(); }));
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const hasSaved = typeof saved.input === "string" && saved.input.trim() !== "";
+$("input").value = hasSaved ? saved.input : JSON.stringify(SAMPLE);
+$("sampleNote").hidden = hasSaved && saved.input !== JSON.stringify(SAMPLE);
+try { fillMe(parse($("input").value), saved.me); } catch {}
+FIELDS.slice(2).forEach(id => { if (saved[id] != null) id === "grim" ? ($(id).checked = saved[id]) : ($(id).value = saved[id]); });
+if (!$("date").value) $("date").value = today();
+render();
+}
+</script>
+</body>
+</html>
